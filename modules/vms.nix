@@ -19,33 +19,46 @@
           ...
         }:
         let
+          inherit (lib) mkOption types;
           hostPkgs = inputs.nixpkgs.legacyPackages.${hostSystem};
           isCrossArch =
             pkgs.stdenv.hostPlatform.parsed.cpu.name != hostPkgs.stdenv.hostPlatform.parsed.cpu.name;
+          cfg = config.vm.passwordOverride;
         in
         {
-          imports = [ self.modules.generic.sys-conf ];
-
-          virtualisation.vmVariant = {
-            fileSystems."/" = lib.mkDefault {
-              device = "/dev/disk/by-label/nixos";
-              fsType = "ext4";
+          options.vm.passwordOverride = {
+            users = mkOption {
+              type = lib.types.attrsOf (
+                lib.types.submodule {
+                  password = mkOption {
+                    type = types.nonEmptyStr;
+                    default = "password";
+                    description = "User password inside the vm";
+                  };
+                }
+              );
+              default = { };
+              description = "Users whose password will be overriden inside the vm for convenience";
             };
+          };
 
-            boot.loader.grub.enable = lib.mkDefault false;
+          config = {
+            virtualisation.vmVariant = {
+              boot.loader.grub.enable = lib.mkDefault false;
 
-            users.users.${config.sys.main-user} = {
-              hashedPasswordFile = lib.mkForce null;
-              initialPassword = "password";
+              users.users = lib.mapAttrs (name: override: {
+                hashedPasswordFile = lib.mkForce null;
+                initialPassword = override.password;
+              }) cfg.users;
+
+              virtualisation.host.pkgs = inputs.nixpkgs.legacyPackages.${hostSystem};
+              virtualisation.memorySize = 4096;
+              virtualisation.cores = 4;
+              virtualisation.qemu.options = lib.mkIf isCrossArch [
+                "-machine q35,accel=tcg"
+                "-cpu max"
+              ];
             };
-
-            virtualisation.host.pkgs = inputs.nixpkgs.legacyPackages.${hostSystem};
-            virtualisation.memorySize = 4096;
-            virtualisation.cores = 4;
-            virtualisation.qemu.options = lib.mkIf isCrossArch [
-              "-machine q35,accel=tcg"
-              "-cpu max"
-            ];
           };
         };
 
