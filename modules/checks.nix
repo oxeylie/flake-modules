@@ -4,7 +4,7 @@
       { pkgs, system, ... }:
       let
         hosts = lib.filterAttrs (_: c: c.pkgs.stdenv.hostPlatform.system == system) (
-          self.nixosConfigurations // self.darwinConfigurations
+          (self.nixosConfigurations or { }) // (self.darwinConfigurations or { })
         );
       in
       {
