@@ -8,35 +8,33 @@
       ...
     }:
     let
-      inherit (lib) mkOption types;
-      pkgs-config = {
+      inherit (lib) mkOption types composeManyExtensions;
+      nixpkgs = {
         config.allowUnfree = true;
         overlays = [ self.overlays.default ];
       };
     in
     {
-      options.pkgs-overlays = mkOption {
+      options.overlays = mkOption {
         type = types.listOf types.raw;
         default = [ ];
         description = "Overlays for pkgs in flake";
       };
 
       config = {
-        flake.overlays.default = lib.composeManyExtensions config.pkgs-overlays;
+        flake.overlays.default = composeManyExtensions config.overlays;
 
         perSystem =
           { system, ... }:
           let
-            pkgs = import inputs.nixpkgs (pkgs-config // { inherit system; });
+            pkgs = import inputs.nixpkgs (nixpkgs // { inherit system; });
           in
           {
             legacyPackages = pkgs;
             _module.args.pkgs = pkgs;
           };
 
-        flake.modules.generic.pkgs = {
-          nixpkgs = pkgs-config;
-        };
+        flake.modules.generic.pkgs = { inherit nixpkgs; };
       };
     };
 }
